@@ -4,11 +4,13 @@
 
 ### UEFI GPU driver and LLM runtime
 
-I directed and validated a Rust driver and inference application that brought up a passed-through RTX 3060 inside a KVM UEFI guest using signed NVIDIA GSP firmware. I worked through resource allocation, GPU memory, and command submission, including diagnosing a channel-allocation failure. A short-context Qwen2.5-1.5B Q8 comparison reached about 164 decode tokens/s, effectively tying a pinned stock llama.cpp run on the same GPU. The public code snapshot includes benchmark evidence and identifies the external inputs needed for a full build. [Source and measurements](https://github.com/nodnarbrox/uefi-gpu)
+The GPU firmware rejected a channel-allocation request even when the field values matched a working driver. I traced the failure to an eight-byte difference in the serialized layout and verified that the corrected request let the GPU schedule work. The resulting Rust runtime generated text from a 177B model on an RTX 3060 12 GB with CPU and VRAM caches and SSD-backed weights. The two archived outputs pooled at 1.91 warm decode tokens/s. The GPU was passed through to a KVM guest running UEFI. [177B output and timing evidence](https://github.com/nodnarbrox/uefi-gpu/blob/main/docs/FRONTIER-177B.md)
+
+In a separate test, the short-context Qwen2.5-1.5B Q8 workload reached about 164 decode tokens/s, effectively tying a pinned stock llama.cpp comparison. The public source includes the requirements and external inputs for a full build. [Source and comparison](https://github.com/nodnarbrox/uefi-gpu)
 
 ### FrontierSwarm distributed inference
 
-I built and tested a coordinator and heterogeneous llama.cpp workers, including PCs, phones, and Android TV hardware. A controlled topology comparison put a two-node layer split alongside a single-node run. The measured split fell from 55.8 to 42.5 decode tokens/s, informing the choice to route independent requests to complete model workers. The published case study includes a numeric check for the historical results. [Case study](https://github.com/nodnarbrox/frontierswarm-case-study)
+Could a second device make one generation faster? In the measured small-model setup, splitting layers across two nodes dropped decode from 55.8 to 42.5 tokens/s. That changed how I designed the coordinator. Independent requests could go to complete llama.cpp workers on PCs, phones, or Android TV hardware. The case study includes a script that recomputes the reported ratios. [Case study](https://github.com/nodnarbrox/frontierswarm-case-study)
 
 ### Self-hosted llama.cpp server
 
@@ -22,7 +24,7 @@ The assistant matches equipment and evidence before presenting an excerpt. The p
 
 ### Luxurious Computers AI sales agent
 
-I integrated a storefront assistant with Shopify cart data and Messenger, added persisted session context, and built server-side checks for proposed price and product details. A key workflow keeps the chat answer and the product card tied to the same verified product data. The public repository documents architecture and responsibilities. [Sales agent case study](https://github.com/nodnarbrox/ai-sales-agent)
+The chat answer and product card could each look plausible while quoting different prices. I built server-side checks for product claims and kept the storefront response tied to verified product data. The same workflow used Shopify cart context, persisted sessions, and Messenger integration. [Sales agent case study](https://github.com/nodnarbrox/ai-sales-agent)
 
 ### Real-time voice AI receptionist
 
@@ -36,7 +38,11 @@ I built a configurable MCP server that turns selected REST endpoints into assist
 
 ### Beam streaming performance
 
-I measured Android TV streaming at source readiness, the verified first frame, and actual player stalls. In the controlled test, limiting startup priority at the file tail reduced mean time to a verified frame from 37.65 to 28.88 seconds across two runs per configuration. On a varying live source, similar candidate readiness times of 16.17 and 16.19 seconds were followed by frame times of 20.53 and 53.80 seconds. The short series exposed the measurement blind spot and left the live performance impact uncertain. In a separate player experiment, I also measured stall duration and held back a buffer policy that missed the release criterion. [Beam source preview](https://github.com/nodnarbrox/beam)
+The candidate reported readiness at about 16 seconds in both live trials. One verified frame arrived at 20.53 seconds. The other took 53.80 seconds. A readiness-only metric would have hidden the difference.
+
+![Controlled and live trials show separate intervals for readiness and the verified frame.](assets/beam-ready-vs-frame.png)
+
+The controlled fixture improved from 37.65 to 28.88 seconds on average with two runs per configuration. The varying live source left the performance impact uncertain. A separate test showed why I also tracked stall time. One run with five stalls lost 125.57 seconds, while a run with six stalls lost 29.59 seconds. I held the buffer option out of production after it missed the stall-time release criterion. [Beam source preview](https://github.com/nodnarbrox/beam)
 
 ### PlexBeam remote transcoding
 
